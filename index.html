@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>Restaurant QR Ordering</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#fff8f3;--card:#fff;--tx:#2b1d16;--mu:#8a7466;--ac:#c8321e;--on:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:900px;margin:0 auto;padding:14px 14px 110px}
+.hd{text-align:center;padding:18px 0 8px}.hd h1{margin:0;font-size:1.8rem;color:var(--ac)}.hd p{margin:4px 0 0;color:var(--mu)}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 4px #0002}.mu{color:var(--mu);font-size:.9rem;margin:2px 0}
+input,select,textarea{width:100%;padding:11px;margin:5px 0;border:1px solid #8884;border-radius:10px;font:inherit;background:var(--bg);color:var(--tx)}
+button{background:var(--ac);color:var(--on);border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.g{background:#8883;color:var(--tx)}button.r{background:#c0392b;color:#fff}button:disabled{opacity:.4}.w{width:100%;margin-top:6px}.sm{padding:5px 10px;font-size:.85rem}
+h3.cat{margin:20px 0 4px;color:var(--ac);border-bottom:2px solid var(--ac);padding-bottom:3px}
+.dish{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:12px;padding:10px;margin:8px 0;box-shadow:0 1px 3px #0002}
+.dish img{width:76px;height:76px;object-fit:cover;border-radius:10px}.di{flex:1;min-width:0}.di p{margin:2px 0}.pr{font-weight:700;color:var(--ac)}.off{opacity:.55}
+.tag{background:#8883;border-radius:8px;padding:3px 8px;font-size:.8rem}.q{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.bar{position:fixed;left:12px;right:12px;bottom:12px;max-width:876px;margin:auto;background:var(--ac);color:var(--on);border-radius:14px;padding:14px 18px;display:flex;justify-content:space-between;font-weight:700;cursor:pointer;box-shadow:0 4px 14px #0005}
+.tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}.tabs button{background:#8883;color:var(--tx)}.tabs button.on{background:var(--ac);color:var(--on)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.sw div{border-radius:10px;padding:8px;border:3px solid transparent;cursor:pointer;font-size:.8rem;font-weight:600}.sw .sel{border-color:var(--ac)}
+dialog{border:0;border-radius:16px;padding:16px;width:min(94vw,460px);background:var(--card);color:var(--tx)}dialog::backdrop{background:#0008}
+.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;text-align:left;border-bottom:1px solid #8883}
+#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:99}
+</style></head><body>
+<div id="app"><div class="hd"><p>Loading…</p></div></div><dialog id="dlg"></dialog><div id="toast"></div>
+<script src="/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.109.0/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sb=supabase.createClient(CFG.URL,CFG.KEY),money=n=>'Rs '+Number(n||0).toLocaleString('en-PK'),uid=()=>Math.random().toString(36).slice(2,10);
+const TH=[["Karahi Red","#fff8f3","#ffffff","#2b1d16","#8a7466","#c8321e","#fff"],["Saffron","#fffaf0","#fff","#2d2410","#8a7a50","#e08a00","#fff"],["Mint Garden","#f2fbf6","#fff","#12301f","#5f8a72","#1f9d63","#fff"],["Royal Blue","#f3f6ff","#fff","#14204a","#6674a8","#2a56d6","#fff"],["Midnight Orange","#14161c","#1e2129","#f2f2f2","#9aa0ab","#ff8a3d","#1a0e00"],["Charcoal Gold","#17150f","#221f16","#f5ecd0","#b0a47c","#d4a72c","#1a1400"],["Biryani Orange","#fff6ee","#fff","#33200f","#946f50","#e8590c","#fff"],["Rose","#fff3f6","#fff","#3a1020","#a06477","#d6336c","#fff"],["Ocean","#effafd","#fff","#0b2f38","#5a8a96","#0b7285","#fff"],["Olive","#f6f7ee","#fff","#2a3010","#7d8559","#6b7f1f","#fff"],["Plum","#f8f2fb","#fff","#2c1340","#8a6aa3","#7b2cbf","#fff"],["Chai Brown","#f7efe7","#fff","#35210f","#8f7258","#7c4a2d","#fff"],["Lemon","#fffde8","#fff","#3a3200","#948a40","#a67c00","#fff"],["Slate","#f1f3f5","#fff","#212529","#6c757d","#343a40","#fff"],["Coral","#fff4f1","#fff","#3a1a12","#a07066","#f06543","#fff"],["Emerald Night","#0f1a16","#17261f","#e6f4ec","#8fb3a1","#2fd48b","#04210f"],["Crimson Dark","#1a1012","#26171a","#f7e9eb","#b99aa0","#ef4056","#fff"],["Sky Dark","#0f1722","#17222f","#e8f0fa","#8fa3bb","#4dabf7","#04121f"],["Peach","#fff1e6","#fff","#3a1f0a","#a07650","#fd7e14","#fff"],["Teal Cream","#f0f7f4","#fff","#0d2e2a","#5f8c85","#0f766e","#fff"]];
+const LBL={new:'🕒 Received',prep:'👨‍🍳 Preparing',ready:'✅ Ready',done:'Served'};
+const root=h=>$('#app').innerHTML=h,toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)};
+const img=s=>s&&/^https:\/\//.test(s)?`<img src="${esc(s)}" alt="">`:'';
+const theme=i=>{const t=TH[i]||TH[0];['bg','card','tx','mu','ac','on'].forEach((k,j)=>document.documentElement.style.setProperty('--'+k,t[j+1]))};
+const typing=()=>{const a=document.activeElement;return a&&a.matches&&a.matches('input,textarea,select')&&$('#app').contains(a)};
+const P=location.pathname.split('/').filter(Boolean);
+let R,dishes=[],cart={},me=null,K={tab:'orders',orders:[],custs:[]},myIds=[],myOrders=[],lastNew=-1;
+
+/* ================= CUSTOMER ================= */
+async function customer(slug){
+  const{data:r}=await sb.from('restaurants_public').select('*').eq('slug',slug).maybeSingle();
+  if(!r)return root('<div class="card">Restaurant not found.</div>');
+  R=r;theme(r.theme);document.title=r.name;
+  try{me=JSON.parse(localStorage.getItem('me'));myIds=JSON.parse(localStorage.getItem('o_'+slug))||[]}catch(e){}
+  await loadCustomer();drawMenu();setInterval(async()=>{await loadCustomer();if(!typing()&&!$('#dlg').open)drawMenu()},10000);
+}
+async function loadCustomer(){
+  const{data}=await sb.from('dishes').select('*').eq('restaurant_id',R.id);dishes=data||[];
+  if(myIds.length){const{data:o}=await sb.rpc('get_order_status',{p_ids:myIds});myOrders=(o||[]).sort((a,b)=>b.no-a.no)}
+}
+const total=()=>Object.entries(cart).reduce((a,[id,q])=>{const d=dishes.find(x=>x.id==id);return a+(d&&!d.off?d.price*q:0)},0);
+function drawMenu(){
+  let h=`<div class=hd><h1>${esc(R.name)}</h1><p>${esc(R.tagline)}</p></div>`;
+  if(!me)return root(h+`<div class=card><h2 style="margin:0">Welcome 👋</h2><p class=mu>Enter your details to see the menu and order.</p><input id=gn placeholder="Your name" autocomplete=name><input id=gp type=tel placeholder="Mobile number e.g. 03001234567" autocomplete=tel><button class=w onclick=login()>View Menu</button></div>`);
+  h+=`<div class=row><span>Hello, <b>${esc(me.name)}</b></span><button class="g sm" onclick=logout()>Not you?</button></div>`;
+  if(myOrders.length)h+=`<div class=card><b>Your orders</b>`+myOrders.slice(0,3).map(o=>`<div class=row><span>#${o.no} · ${money(o.total)}</span><b>${LBL[o.status]}</b></div>`).join('')+`</div>`;
+  const ds=[...dishes].sort((a,b)=>(a.category||'').localeCompare(b.category||'')||a.name.localeCompare(b.name));
+  if(!ds.length)h+=`<div class=card>The menu is being prepared. Please check back soon.</div>`;
+  let c=null;
+  ds.forEach(d=>{if(d.category!==c){c=d.category;h+=`<h3 class=cat>${esc(c)}</h3>`}const q=cart[d.id]||0;
+    h+=`<div class="dish ${d.off?'off':''}">${img(d.img)}<div class=di><b>${esc(d.name)}</b><p class=mu>${esc(d.description)}</p><div class=pr>${money(d.price)}</div></div><div class=q>${d.off?'<span class=tag>Out of stock</span>':q?`<button onclick="add('${d.id}',-1)">−</button><b>${q}</b><button onclick="add('${d.id}',1)">+</button>`:`<button onclick="add('${d.id}',1)">Add</button>`}</div></div>`});
+  const n=Object.values(cart).reduce((a,b)=>a+b,0);
+  if(n)h+=`<div class=bar onclick=openCart()><span>🛒 ${n} item${n>1?'s':''}</span><span>${money(total())} · View order ›</span></div>`;
+  root(h)}
+function login(){const n=$('#gn').value.trim(),p=$('#gp').value.replace(/\D/g,'');
+  if(!n)return toast('Please enter your name');if(p.length<10||p.length>13)return toast('Please enter a valid mobile number');
+  me={name:n,phone:p};localStorage.setItem('me',JSON.stringify(me));drawMenu()}
+function logout(){me=null;cart={};localStorage.removeItem('me');drawMenu()}
+function add(id,n){cart[id]=Math.max(0,(cart[id]||0)+n);drawMenu()}
+function openCart(){
+  const L=Object.entries(cart).filter(([,q])=>q).map(([id,q])=>({d:dishes.find(x=>x.id==id),q})).filter(x=>x.d);
+  $('#dlg').innerHTML=`<h2 style="margin:0 0 8px">Your order</h2>`+L.map(x=>`<div class=row><span>${x.q} × ${esc(x.d.name)}</span><b>${money(x.d.price*x.q)}</b></div>`).join('')+`<hr><div class=row><b>Total</b><b class=pr>${money(total())}</b></div><input id=tb placeholder="Table number (optional)"><textarea id=nt rows=2 placeholder="Notes for the kitchen (optional)"></textarea><button class=w id=pb onclick=place()>Place order</button><button class="w g" onclick="$('#dlg').close()">Back to menu</button>`;
+  $('#dlg').showModal()}
+async function place(){
+  const items=Object.entries(cart).filter(([,q])=>q).map(([id,q])=>({id,q}));if(!items.length)return;
+  $('#pb').disabled=true;
+  const{data,error}=await sb.rpc('place_order',{p_slug:R.slug,p_name:me.name,p_phone:me.phone,p_table:$('#tb').value.trim(),p_note:$('#nt').value.trim(),p_items:items});
+  if(error){$('#pb').disabled=false;toast(error.message);await loadCustomer();return}
+  myIds=[data.id,...myIds].slice(0,20);localStorage.setItem('o_'+R.slug,JSON.stringify(myIds));
+  cart={};$('#dlg').close();toast('Order sent to the kitchen! #'+data.no);await loadCustomer();drawMenu()}
+
+/* ================= RESTAURANT STAFF ================= */
+const authForm=(title,sub)=>root(`<div class=hd><h1>${title}</h1><p>${sub}</p></div><div class=card><input id=em type=email placeholder="Email" autocomplete=email><input id=pw type=password placeholder="Password (min 6 characters)" autocomplete=current-password><button class=w onclick=doAuth(0)>Log in</button><button class="w g" onclick=doAuth(1)>First time? Create account</button></div>`);
+let afterAuth;
+async function doAuth(signup){
+  const email=$('#em').value.trim(),password=$('#pw').value;
+  const{error,data}=signup?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+  if(error)return toast(error.message);
+  if(signup&&!data.session)return toast('Check your email to confirm your account, then log in.');
+  afterAuth()}
+async function staff(slug){
+  afterAuth=()=>staff(slug);
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session)return authForm('Restaurant Panel','Log in with the email your restaurant was registered with');
+  const{data:r}=await sb.from('restaurants').select('*').eq('slug',slug).maybeSingle();
+  if(!r)return root(`<div class=card>This account does not manage "${esc(slug)}".<br><br><button onclick="sb.auth.signOut().then(()=>staff('${esc(slug)}'))">Log out</button></div>`);
+  R=r;theme(r.theme);document.title=r.name+' – Panel';
+  await Promise.all([loadOrders(),loadDishesStaff()]);drawStaff();
+  sb.channel('o'+r.id).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'restaurant_id=eq.'+r.id},async()=>{await loadOrders();if(!typing()&&!$('#dlg').open)drawStaff()}).subscribe();
+  setInterval(async()=>{await loadOrders();if(!typing()&&!$('#dlg').open)drawStaff()},10000);
+}
+async function loadOrders(){const{data}=await sb.from('orders').select('*').eq('restaurant_id',R.id).gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at');K.orders=data||[]}
+async function loadDishesStaff(){const{data}=await sb.from('dishes').select('*').eq('restaurant_id',R.id);dishes=data||[]}
+function drawStaff(){
+  let h=`<div class=hd><h1>${esc(R.name)}</h1><p>Restaurant panel</p></div><div class=tabs>`+[['orders','Orders'],['menu',`Menu (${dishes.length}/100)`],['cust','Customers']].map(([k,l])=>`<button class="${K.tab==k?'on':''}" onclick="K.tab='${k}';tabGo()">${l}</button>`).join('')+`<button class=g onclick="sb.auth.signOut().then(()=>location.reload())">Log out</button></div>`;
+  if(K.tab=='orders'){
+    const nn=K.orders.filter(o=>o.status=='new').length;if(lastNew>=0&&nn>lastNew)beep();lastNew=nn;
+    const col=(s,t,b)=>{const L=K.orders.filter(o=>o.status==s);return`<div><h4>${t} (${L.length})</h4>`+L.map(o=>`<div class=card><div class=row><b>#${o.no}${o.tbl?' · Table '+esc(o.tbl):''}</b><span class=mu>${new Date(o.created_at).toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'})}</span></div>${o.items.map(i=>`<div>${i.q} × ${esc(i.n)}</div>`).join('')}${o.note?`<div class=mu>📝 ${esc(o.note)}</div>`:''}<div class=mu>${esc(o.name)} · ${esc(o.phone)}</div><div class=row><b>${money(o.total)}</b><button class=sm onclick="setSt('${o.id}','${b[0]}')">${b[1]}</button></div></div>`).join('')+`</div>`};
+    h+=`<div class=cols>${col('new','🕒 New',['prep','Start preparing'])}${col('prep','👨‍🍳 Preparing',['ready','Mark ready'])}${col('ready','✅ Ready',['done','Served'])}</div><p class=mu>Served in last 24h: ${K.orders.filter(o=>o.status=='done').length}</p>`}
+  if(K.tab=='menu'){
+    h+=`<button onclick="editDish()" ${dishes.length>=100?'disabled':''}>+ Add dish</button>`+[...dishes].sort((a,b)=>(a.category||'').localeCompare(b.category||'')||a.name.localeCompare(b.name)).map(d=>`<div class="dish ${d.off?'off':''}">${img(d.img)}<div class=di><b>${esc(d.name)}</b> <span class=tag>${esc(d.category)}</span><div class=pr>${money(d.price)}</div></div><div style="display:grid;gap:4px"><button class="sm ${d.off?'':'g'}" onclick="togDish('${d.id}')">${d.off?'Set available':'Mark out of stock'}</button><div class=row><button class="sm g" onclick="editDish('${d.id}')">Edit</button><button class="sm r" onclick="delDish('${d.id}')">Delete</button></div></div></div>`).join('')}
+  if(K.tab=='cust')h+=`<div class=row><b>${K.custs.length} customers</b><button onclick=csv()>Export CSV</button></div><div class="card tbl"><table><tr><th>Name</th><th>Phone</th></tr>${K.custs.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td></tr>`).join('')}</table></div>`;
+  root(h)}
+async function tabGo(){if(K.tab=='cust'){const{data}=await sb.from('customers').select('*').eq('restaurant_id',R.id).order('created_at',{ascending:false});K.custs=data||[]}drawStaff()}
+async function setSt(id,status){const{error}=await sb.from('orders').update({status}).eq('id',id);if(error)toast(error.message);await loadOrders();drawStaff()}
+async function togDish(id){const d=dishes.find(x=>x.id==id);await sb.from('dishes').update({off:!d.off}).eq('id',id);await loadDishesStaff();drawStaff()}
+async function delDish(id){if(!confirm('Delete this dish?'))return;await sb.from('dishes').delete().eq('id',id);await loadDishesStaff();drawStaff()}
+let blob=null,ei='';
+function editDish(id){const d=dishes.find(x=>x.id==id)||{name:'',category:'',description:'',price:'',img:''};blob=null;ei=d.img||'';
+  $('#dlg').innerHTML=`<h2 style="margin:0">${id?'Edit':'Add'} dish</h2><input id=fn placeholder="Dish name" value="${esc(d.name)}"><input id=fc placeholder="Category (e.g. Rice, Drinks)" value="${esc(d.category)}" list=cl><datalist id=cl>${[...new Set(dishes.map(x=>x.category))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist><input id=fp type=number min=0 placeholder="Price (Rs)" value="${esc(d.price)}"><textarea id=fd rows=3 placeholder="Description">${esc(d.description)}</textarea><label class=mu>Photo (optional)</label><input type=file accept="image/*" onchange=pic(this)><div id=pv>${img(ei)}</div><button class=w id=sv onclick="saveDish('${id||''}')">Save</button><button class="w g" onclick="$('#dlg').close()">Cancel</button>`;$('#dlg').showModal()}
+function pic(inp){const f=inp.files[0];if(!f)return;const i=new Image();i.onload=()=>{const k=Math.min(1,600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>{blob=b;$('#pv').innerHTML=`<img src="${c.toDataURL('image/jpeg',.7)}">`},'image/jpeg',.75)};i.src=URL.createObjectURL(f)}
+async function saveDish(id){const name=$('#fn').value.trim(),pr=$('#fp').value;if(!name||pr==='')return toast('Name and price are required');
+  $('#sv').disabled=true;let url=ei;
+  if(blob){const path=R.id+'/'+uid()+'.jpg',{error}=await sb.storage.from('dishes').upload(path,blob,{contentType:'image/jpeg'});if(error){$('#sv').disabled=false;return toast(error.message)}url=sb.storage.from('dishes').getPublicUrl(path).data.publicUrl}
+  const row={name,category:$('#fc').value.trim()||'Menu',description:$('#fd').value.trim(),price:Number(pr),img:url||null};
+  const{error}=id?await sb.from('dishes').update(row).eq('id',id):await sb.from('dishes').insert({...row,restaurant_id:R.id});
+  if(error){$('#sv').disabled=false;return toast(error.message)}$('#dlg').close();await loadDishesStaff();drawStaff()}
+function csv(){const t='Name,Phone\n'+K.custs.map(c=>`"${String(c.name).replace(/"/g,'""')}","${c.phone}"`).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='customers.csv';a.click()}
+function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();o.stop(a.currentTime+.25)}catch(e){}}
+
+/* ================= DEVELOPER ADMIN ================= */
+async function admin(){
+  afterAuth=admin;
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session)return authForm('Developer Login','Developers only');
+  const{data:ok}=await sb.rpc('am_dev');
+  if(!ok)return root(`<div class=card>This account is not a developer.<br><br><button onclick="sb.auth.signOut().then(admin)">Log out</button></div>`);
+  const{data}=await sb.from('restaurants').select('*').order('created_at');K.list=data||[];drawAdmin()}
+function drawAdmin(){root(`<div class=hd><h1>Developer Panel</h1><p>${K.list.length} restaurants</p></div><div class=row><button onclick="editRest()">+ Add restaurant</button><button class=g onclick="sb.auth.signOut().then(()=>location.reload())">Log out</button></div>`+K.list.map(r=>`<div class=card><div class=row><b>${esc(r.name)}</b><span class=tag>${r.active?'Active':'Disabled'}</span></div><p class=mu>Owner: ${esc(r.owner_email)}<br>Menu: <a href="/r/${esc(r.slug)}" target=_blank>/r/${esc(r.slug)}</a> · Panel: <a href="/r/${esc(r.slug)}/kitchen" target=_blank>/r/${esc(r.slug)}/kitchen</a></p><div class=row><button class="sm g" onclick="editRest('${r.id}')">Edit</button><button class="sm g" onclick="showQR('${r.id}')">QR code</button></div></div>`).join(''))}
+function editRest(id){const r=K.list.find(x=>x.id==id)||{name:'',slug:'',tagline:'',owner_email:'',theme:0,active:true};K.th=r.theme;
+  $('#dlg').innerHTML=`<h2 style="margin:0">${id?'Edit':'Add'} restaurant</h2><input id=rn placeholder="Restaurant name" value="${esc(r.name)}"><input id=rs placeholder="Web address word, e.g. karachi-grill" value="${esc(r.slug)}" ${id?'disabled':''}><input id=rt placeholder="Tagline" value="${esc(r.tagline)}"><input id=ro type=email placeholder="Owner login email" value="${esc(r.owner_email)}"><label><input type=checkbox id=ra ${r.active?'checked':''} style="width:auto"> Active</label><b>Theme</b><div class=sw>${TH.map((t,i)=>`<div class="${K.th==i?'sel':''}" style="background:${t[1]};color:${t[3]}" onclick="K.th=${i};document.querySelectorAll('.sw div').forEach((e,j)=>e.className=j==${i}?'sel':'')">${t[0]}<br><span style="display:inline-block;width:36px;height:8px;border-radius:4px;background:${t[5]}"></span></div>`).join('')}</div><button class=w onclick="saveRest('${id||''}')">Save</button><button class="w g" onclick="$('#dlg').close()">Cancel</button>`;$('#dlg').showModal()}
+async function saveRest(id){const row={name:$('#rn').value.trim(),tagline:$('#rt').value.trim(),owner_email:$('#ro').value.trim().toLowerCase(),theme:K.th,active:$('#ra').checked};
+  if(!row.name||!row.owner_email)return toast('Name and owner email are required');
+  if(!id){row.slug=$('#rs').value.trim().toLowerCase();if(!/^[a-z0-9-]{2,40}$/.test(row.slug))return toast('Address: 2-40 letters, numbers or dashes')}
+  const{error}=id?await sb.from('restaurants').update(row).eq('id',id):await sb.from('restaurants').insert(row);
+  if(error)return toast(error.message);$('#dlg').close();admin()}
+function showQR(id){const r=K.list.find(x=>x.id==id),u=location.origin+'/r/'+r.slug;
+  $('#dlg').innerHTML=`<h2 style="margin:0">${esc(r.name)}</h2><p class=mu>${esc(u)}</p><div id=qr style="background:#fff;padding:10px;width:220px;margin:10px auto"></div><p class=mu>Right-click / long-press the code to save it, then print it for the tables.</p><button class="w g" onclick="$('#dlg').close()">Close</button>`;
+  $('#dlg').showModal();new QRCode($('#qr'),{text:u,width:200,height:200})}
+
+/* ================= ROUTER ================= */
+(function(){
+  if(P[0]=='admin')return admin();
+  if(P[0]=='r'&&P[1])return P[2]=='kitchen'?staff(P[1]):customer(P[1]);
+  root('<div class=hd><h1>Restaurant QR Ordering</h1><p>Scan the QR code on your table to see the menu.</p></div>');
+})();
+</script></body></html>
